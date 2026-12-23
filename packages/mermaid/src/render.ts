@@ -26,7 +26,59 @@ interface MermaidApi {
         id: string,
         text: string,
         container?: Element
-    ): Promise<{ svg: string; bindFunctions?: (element: Element) => void }>;
+    ): Promise<RenderResult>;
+    /** mermaid 13 and later. */
+    registerPlugins?(plugins: readonly unknown[]): Promise<void>;
+}
+
+/** A diagnostic mermaid 13 returns with a render. */
+export interface MermaidWarning {
+    code: string;
+    message: string;
+    path?: string;
+}
+
+// Bundlers replace `process.env.NODE_ENV`; there is no `process` to type here.
+declare const process: { env: { NODE_ENV?: string } };
+
+function isDev(): boolean {
+    try {
+        return process.env.NODE_ENV !== 'production';
+    } catch {
+        return false;
+    }
+}
+
+const reported = new Set<string>();
+
+/**
+ * Put mermaid's warnings on the console, once each. mermaid 13 ignores options
+ * it no longer has and only says so here. A changed security level is reported
+ * in production too; the rest are development diagnostics.
+ */
+function reportWarnings(warnings: readonly MermaidWarning[] = []): void {
+    for (const { code, message, path } of warnings) {
+        if (code !== 'SECURITY_LEVEL' && !isDev()) continue;
+        const key = `${code}:${path ?? ''}:${message}`;
+        if (reported.has(key)) continue;
+        reported.add(key);
+        console.warn(`[@sigx/mermaid] ${message} (${code})`);
+    }
+}
+
+async function registerPlugins(mermaid: MermaidApi): Promise<void> {
+    const { plugins } = getMermaidConfig();
+    if (!plugins) return;
+    if (!mermaid.registerPlugins) {
+        if (isDev()) console.warn('[@sigx/mermaid] `plugins` needs mermaid 13; ignored.');
+        return;
+    }
+    // A plugin that fails to load costs its feature, never the diagrams.
+    try {
+        await mermaid.registerPlugins(await plugins());
+    } catch (error) {
+        console.error('[@sigx/mermaid] failed to register mermaid plugins:', error);
+    }
 }
 
 let mermaidPromise: Promise<MermaidApi> | null = null;
@@ -38,7 +90,11 @@ let mermaidPromise: Promise<MermaidApi> | null = null;
  */
 export function loadMermaid(): Promise<MermaidApi> {
     if (!mermaidPromise) {
-        mermaidPromise = import('mermaid').then((m) => (m.default ?? m) as unknown as MermaidApi);
+        mermaidPromise = import('mermaid').then(async (m) => {
+            const mermaid = (m.default ?? m) as unknown as MermaidApi;
+            await registerPlugins(mermaid);
+            return mermaid;
+        });
     }
     return mermaidPromise;
 }
@@ -48,6 +104,7 @@ export function resetMermaidLoader(): void {
     mermaidPromise = null;
     renderQueue = Promise.resolve();
     seq = 0;
+    reported.clear();
 }
 
 /**
@@ -255,6 +312,8 @@ export interface RenderResult {
     svg: string;
     /** Attaches mermaid's `click` interactions. Call it on the inserted node. */
     bindFunctions?: (element: Element) => void;
+    /** mermaid 13 and later: what it ignored or changed. Already logged. */
+    warnings?: readonly MermaidWarning[];
 }
 
 /**
@@ -292,7 +351,9 @@ export function renderDiagram(source: string, options?: MermaidOptions): Promise
 
         const id = `sigx-mermaid-${++seq}`;
         try {
-            return await mermaid.render(id, source);
+            const result = await mermaid.render(id, source);
+            reportWarnings(result.warnings);
+            return result;
         } finally {
             // A failed render leaves mermaid's measuring node parked in the
             // body; without this the page accumulates one orphan per bad

@@ -16,6 +16,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,13 @@ const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const REPO_ROOT = path.resolve(PKG_ROOT, '../..');
 const EXAMPLE_DIR = path.join(REPO_ROOT, 'examples', 'basic');
 const DIST = path.join(EXAMPLE_DIR, 'dist');
+const CHUNK_REPORT = path.join(os.tmpdir(), `sigx-mermaid-chunks-${process.pid}.json`);
+
+interface Chunk {
+    file: string;
+    imports: string[];
+    modules: string[];
+}
 
 const distBuilt = fs.existsSync(path.join(PKG_ROOT, 'dist', 'ssg.js'));
 if (!distBuilt) {
@@ -41,7 +49,11 @@ describe.skipIf(!distBuilt)('examples/basic — end-to-end production build', ()
 
     beforeAll(async () => {
         fs.rmSync(DIST, { recursive: true, force: true });
-        await execFileAsync(process.execPath, ['build.mjs'], { cwd: EXAMPLE_DIR, timeout: 300_000 });
+        await execFileAsync(process.execPath, ['build.mjs'], {
+            cwd: EXAMPLE_DIR,
+            timeout: 300_000,
+            env: { ...process.env, CHUNK_REPORT },
+        });
         home = read('index.html');
         second = read('second', 'index.html');
     }, 320_000);
@@ -85,11 +97,27 @@ describe.skipIf(!distBuilt)('examples/basic — end-to-end production build', ()
     });
 
     it('keeps mermaid out of the entry chunk', () => {
-        const assets = fs.readdirSync(path.join(DIST, 'assets'));
-        const mermaidChunk = assets.find((file) => /^mermaid.*\.js$/.test(file));
-        expect(mermaidChunk, 'mermaid should be code-split into its own chunk').toBeDefined();
-        // A page must not preload it: ~200 kB gzipped that only a reader who
-        // scrolls to a diagram should ever pay for.
-        expect(home).not.toContain(mermaidChunk!);
+        const chunks: Chunk[] = JSON.parse(fs.readFileSync(CHUNK_REPORT, 'utf-8'));
+        fs.rmSync(CHUNK_REPORT, { force: true });
+        const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]));
+        const hasMermaid = (chunk: Chunk) =>
+            chunk.modules.some((id) => /\/node_modules\/(mermaid|@mermaid-js)\//.test(id.replace(/\\/g, '/')));
+
+        // Everything a page loads up front: the scripts and preloads it names,
+        // plus whatever those import statically.
+        const eager = new Set<string>();
+        const visit = (file: string) => {
+            const chunk = byFile.get(file);
+            if (!chunk || eager.has(file)) return;
+            eager.add(file);
+            chunk.imports.forEach(visit);
+        };
+        for (const [, file] of home.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)) visit(file);
+
+        expect(eager.size, 'the page should load an entry chunk').toBeGreaterThan(0);
+        // Not vacuous: mermaid is in the build, in chunks loaded on demand.
+        expect(chunks.some(hasMermaid)).toBe(true);
+        // ~200 kB gzipped that only a reader who scrolls to a diagram should pay for.
+        expect([...eager].filter((file) => hasMermaid(byFile.get(file)!))).toEqual([]);
     });
 });
