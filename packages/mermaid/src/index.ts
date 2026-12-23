@@ -13,7 +13,7 @@
  * Plus `@sigx/mermaid/styles` for the stylesheet.
  */
 
-export { default as Mermaid, type MermaidProps } from './Mermaid';
+export { default as Mermaid, type MermaidProps } from './Mermaid.js';
 
 export {
     configureMermaid,
@@ -25,7 +25,7 @@ export {
     type MermaidThemeName,
     type MermaidThemes,
     type MermaidThemeVariables,
-} from './config';
+} from './config.js';
 
 export {
     loadMermaid,
@@ -39,4 +39,4 @@ export {
     resetMermaidLoader,
     type RenderResult,
     type MermaidWarning,
-} from './render';
+} from './render.js';

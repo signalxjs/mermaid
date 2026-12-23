@@ -17,7 +17,7 @@ import {
     type MermaidSchemeTheme,
     type MermaidThemes,
     type MermaidThemeVariables,
-} from './config';
+} from './config.js';
 
 /** The slice of mermaid's API this package uses. */
 interface MermaidApi {

@@ -25,6 +25,13 @@ differently.
   13 changed (`'sandbox'` and `'antiscript'` become `'strict'`) is logged in
   production too.
 
+### Fixed
+
+- `@sigx/mermaid` and `@sigx/mermaid/client` can be imported in plain Node
+  (#50). The built files imported each other without file extensions, which only
+  a bundler resolves. Server rendering with Vite failed too when it left the
+  package external; apps with the `@sigx/vite` plugin were not affected.
+
 ## [0.4.0] - 2026-09-19
 
 ### Changed
