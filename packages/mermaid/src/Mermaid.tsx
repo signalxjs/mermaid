@@ -10,8 +10,8 @@
  */
 
 import { component, mergeProps, onUnmounted, watch, type Define } from 'sigx';
-import { renderDiagram, watchTheme } from './render';
-import type { MermaidOptions } from './config';
+import { renderDiagram, watchTheme } from './render.js';
+import type { MermaidOptions } from './config.js';
 
 /**
  * Props are declared with `Define.*` rather than a plain interface so the

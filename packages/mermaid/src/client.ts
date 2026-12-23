@@ -20,8 +20,8 @@
  *    the page with `data-mermaid-state="error"`, never a blank box.
  */
 
-import { configureMermaid, getMermaidConfig, type MermaidOptions } from './config';
-import { renderDiagram, watchTheme } from './render';
+import { configureMermaid, getMermaidConfig, type MermaidOptions } from './config.js';
+import { renderDiagram, watchTheme } from './render.js';
 
 export interface MermaidClientOptions {
     /**

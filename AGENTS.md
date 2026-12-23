@@ -188,7 +188,7 @@ pnpm typecheck   # tsc --noEmit
 pnpm lint        # oxlint over packages/mermaid/src
 pnpm lint:fix
 pnpm size        # size-limit bundle-size check (.size-limit.json)
-pnpm verify:pack # pack the tarball and check every exports target resolves
+pnpm verify:pack # pack the tarball, check every exports target resolves and imports in plain Node
 pnpm verify:catalog
 ```
 
