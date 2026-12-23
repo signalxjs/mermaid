@@ -7,13 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- `@sigx/mermaid` and `@sigx/mermaid/client` can be imported in plain Node
-  (#50). The built files imported each other without file extensions, which only
-  a bundler resolves. Server rendering with Vite failed too when it left the
-  package external; apps with the `@sigx/vite` plugin were not affected.
-
 ## [0.5.0] - 2026-12-23
 
 Works with mermaid 11, 12 and 13. If you are on 11 or 12, there is nothing to
@@ -31,6 +24,13 @@ differently.
   the returned `RenderResult` types them as `warnings`. A `securityLevel` that
   13 changed (`'sandbox'` and `'antiscript'` become `'strict'`) is logged in
   production too.
+
+### Fixed
+
+- `@sigx/mermaid` and `@sigx/mermaid/client` can be imported in plain Node
+  (#50). The built files imported each other without file extensions, which only
+  a bundler resolves. Server rendering with Vite failed too when it left the
+  package external; apps with the `@sigx/vite` plugin were not affected.
 
 ## [0.4.0] - 2026-09-19
 
