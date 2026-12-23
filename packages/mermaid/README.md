@@ -68,7 +68,8 @@ can override any of it with the `options` prop.
 | Option | Default | Description |
 | --- | --- | --- |
 | `themes` | `{ light: 'default', dark: 'dark' }` | Appearance per colour scheme — see below. |
-| `securityLevel` | `'strict'` | Passed to mermaid. Raising it lets diagrams emit raw HTML and click handlers. |
+| `securityLevel` | `'strict'` | Passed to mermaid. Raising it lets diagrams emit raw HTML and click handlers. What each level does depends on the [mermaid version](#mermaid-versions). |
+| `plugins` | — | mermaid 13 only: a function returning the plugins to register when mermaid loads. |
 | `config` | `{}` | Merged into `mermaid.initialize()`. `themeVariables` merges rather than replaces. |
 | `resolveColorScheme` | — | Override colour-scheme detection entirely. |
 
@@ -162,6 +163,42 @@ scheme nor the name while changing every colour.
 The watcher fires on `data-theme` / `class` / `style` mutations on `<html>` and
 on `prefers-color-scheme`. A theme delivered purely by swapping a stylesheet is
 not observable — call `renderDiagram` again, or toggle an attribute.
+
+## mermaid versions
+
+mermaid 11, 12 and 13 work. Layout and theme *geometry* follow the version you
+install: 12 and 13 draw the same source differently from 11.
+
+mermaid 13 moved features out of its core. To keep the ones you use, install the
+plugin and register it with `plugins`:
+
+| You use | On mermaid 13 |
+| --- | --- |
+| `click A callback` / `call fn()`, sequence actor menus | `@mermaid-js/plugin-interactions` **and** `securityLevel: 'loose'` |
+| HTML in labels (`htmlLabels`) | `@mermaid-js/plugin-html-labels` |
+| `securityLevel: 'sandbox'` or `'antiscript'` | Gone. Treated as `'strict'`; there is no sandbox iframe |
+| `look`, `themeCSS`, `dompurifyConfig`, `defaultRenderer` | Ignored |
+
+```ts
+import { configureMermaid } from '@sigx/mermaid';
+
+configureMermaid({
+    securityLevel: 'loose',
+    plugins: async () => [
+        (await import('@mermaid-js/plugin-interactions')).interactions,
+        (await import('@mermaid-js/plugin-html-labels')).htmlLabels,
+    ],
+});
+```
+
+Import the plugins inside the function, as above, so they stay out of your entry
+chunk. They are registered once, so set `plugins` globally, before the first
+diagram.
+
+When mermaid 13 ignores or changes something, this package logs its warning
+once, outside production builds. A changed `securityLevel` is logged in
+production too. The rest of what 13 changed is in
+[mermaid's migration guide](https://github.com/mermaid-js/mermaid/blob/mermaid%4013.0.0/v13/docs/MIGRATION.md).
 
 ## Styling
 

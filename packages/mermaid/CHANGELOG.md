@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **mermaid 13 support** (#43). 11 and 12 keep working. A new `plugins` option
+  registers mermaid 13 plugins, which is how click callbacks and HTML labels
+  come back there.
+- mermaid 13's warnings are logged, once each, outside production builds, and
+  the returned `RenderResult` types them as `warnings`. A `securityLevel` that
+  13 changed (`'sandbox'` and `'antiscript'` become `'strict'`) is logged in
+  production too.
+
 ## [0.4.0] - 2026-09-19
 
 ### Changed

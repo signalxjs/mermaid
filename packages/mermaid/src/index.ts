@@ -38,4 +38,5 @@ export {
     watchTheme,
     resetMermaidLoader,
     type RenderResult,
+    type MermaidWarning,
 } from './render';

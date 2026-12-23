@@ -55,6 +55,35 @@ jobs:
       - name: Test
         run: pnpm test
 
+  # The lockfile holds the newest mermaid; this keeps the oldest one we claim
+  # to support working too.
+  mermaid-11:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies on mermaid 11
+        run: |
+          sed -i -E 's/("mermaid": )"\^[0-9][^"]*"/\1"^11"/' packages/mermaid/package.json examples/basic/package.json
+          pnpm install --no-frozen-lockfile
+          node -p "'mermaid ' + require('./packages/mermaid/node_modules/mermaid/package.json').version"
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
   verify-pack:
     runs-on: ubuntu-latest
     steps:

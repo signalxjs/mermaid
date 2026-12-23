@@ -14,7 +14,7 @@
         "@sigx/router": "catalog:",
         "@sigx/server-renderer": "catalog:",
         "@sigx/ssg": "catalog:",
-        "mermaid": "^11.17.2",
+        "mermaid": "^13.0.0",
         "sigx": "catalog:"
     },
     "devDependencies": {

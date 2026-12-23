@@ -61,7 +61,7 @@
         "sigx": "catalog:"
     },
     "devDependencies": {
-        "mermaid": "^11.17.2",
+        "mermaid": "^13.0.0",
         "sigx": "catalog:",
         "typescript": "^7.0.2"
     },

@@ -87,6 +87,11 @@ export interface MermaidOptions {
      * content, but it is still content — `'strict'` keeps mermaid from
      * emitting the raw HTML and click handlers a compromised page would want.
      * Raise it deliberately.
+     *
+     * **mermaid 13** has no `'sandbox'` (iframe) or `'antiscript'`: both are
+     * treated as `'strict'`, and this package warns when that happens. Under
+     * `'loose'`, click callbacks also need `@mermaid-js/plugin-interactions`,
+     * registered through `plugins`.
      * @default 'strict'
      */
     securityLevel?: 'strict' | 'loose' | 'antiscript' | 'sandbox';
@@ -98,8 +103,29 @@ export interface MermaidOptions {
      * `themeVariables` here applies to *both* schemes; per-scheme overrides in
      * `themes` win over it. Prefer `themes` unless a value is genuinely
      * scheme-independent.
+     *
+     * Which keys exist depends on your mermaid version. **mermaid 13** ignores
+     * `htmlLabels`, `look`, `themeCSS`, `dompurifyConfig` and
+     * `defaultRenderer`, among others; outside production builds this package
+     * logs the warning mermaid returns for each.
      */
     config?: Record<string, unknown>;
+
+    /**
+     * **mermaid 13 only.** Plugins to register before the first diagram, which
+     * is how 13 gets back click callbacks, HTML labels, math and the like. A
+     * function, so the plugin code is only downloaded along with mermaid:
+     *
+     * ```ts
+     * plugins: async () => [
+     *     (await import('@mermaid-js/plugin-interactions')).interactions,
+     * ]
+     * ```
+     *
+     * Global only (`configureMermaid`): registration happens once, when mermaid
+     * loads. mermaid 11 and 12 have these features built in and ignore it.
+     */
+    plugins?: () => readonly unknown[] | Promise<readonly unknown[]>;
 
     /**
      * Override colour-scheme detection. Return `'light'` or `'dark'`; the
