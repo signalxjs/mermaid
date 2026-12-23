@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alignCatalog } from './sync-core.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { alignCatalog, alignManifests } from './sync-core.mjs';
 
 // The comment formats below are copied verbatim from real consumer repos
 // (i18n/pulse, terminal, router, store, use, monaco-editor) — the exact prose
@@ -137,7 +140,11 @@ test('a MAJOR bump moves the old ^0.x correctly (keyed on the current pin, not t
     ].join('\n');
 
     const { text } = alignCatalog(src, '^1.0.0');
-    assert.match(text, /`\^1\.0\.0` == `>=1\.0\.0 <1\.1\.0`/, 'comment moved to the new major');
+    // From 1.0 a caret spans the MAJOR: ^1.0.0 == >=1.0.0 <2.0.0, not <1.1.0.
+    assert.match(text, /`\^1\.0\.0` == `>=1\.0\.0 <2\.0\.0`/, 'comment moved to the new major');
+    // …and the next bump on the 1.x line still finds and rewrites that range.
+    const next = alignCatalog(text, '^1.1.0');
+    assert.match(next.text, /`\^1\.1\.0` == `>=1\.1\.0 <2\.0\.0`/, 'a 1.x comment is rewritten on the next minor');
     assert.match(text, /"@sigx\/reactivity": \^1\.0\.0/);
 });
 
@@ -183,4 +190,137 @@ test('handles the minor rollover in the explicit range (0.13 -> <0.14.0)', () =>
 
 test('rejects a range that is not a single-minor caret', () => {
     assert.throws(() => alignCatalog('catalog:\n  sigx: ^0.13.0', '>=0.13.0 <0.14.0'), /single-minor caret/);
+});
+
+test('a prerelease of a new major pins exactly — the only caret that resolves an rc', () => {
+    const src = [
+        '# `^0.15.0` == `>=0.15.0 <0.16.0` (ONE minor).',
+        'catalog:',
+        '  sigx: ^0.15.0',
+        '  "@sigx/router": ^0.5.0',
+        '',
+    ].join('\n');
+    const { text, pins } = alignCatalog(src, '^1.0.0-rc.0');
+    assert.deepEqual(pins, [{ name: 'sigx', from: '^0.15.0', to: '^1.0.0-rc.0' }]);
+    assert.match(text, /sigx: \^1\.0\.0-rc\.0/);
+    assert.match(text, /"@sigx\/router": \^0\.5\.0/, 'siblings untouched');
+    assert.match(text, /`\^1\.0\.0-rc\.0` == `>=1\.0\.0-rc\.0 <2\.0\.0`/, 'the comment names the exact pin, major-wide');
+    // The rc pin is itself rewritten once 1.0.0 ships.
+    const stable = alignCatalog(text, '^1.0.0');
+    assert.match(stable.text, /sigx: \^1\.0\.0$/m);
+    assert.match(stable.text, /`\^1\.0\.0` == `>=1\.0\.0 <2\.0\.0`/);
+    // A prerelease of a later minor is not a pin.
+    assert.throws(() => alignCatalog(src, '^1.1.0-beta.0'), /single-minor caret/);
+});
+
+test("alignManifests writes the peer shape into publishable packages only, keeping each file's indent", () => {
+    const root = mkdtempSync(join(tmpdir(), 'sync-core-'));
+    try {
+        mkdirSync(join(root, 'packages', 'lib'), { recursive: true });
+        mkdirSync(join(root, 'packages', 'app'), { recursive: true });
+        writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'root', private: true, devDependencies: { '@sigx/vite': 'catalog:' } }, null, 2) + '\n');
+        writeFileSync(
+            join(root, 'packages', 'lib', 'package.json'),
+            JSON.stringify({ name: '@acme/lib', version: '1.0.0', dependencies: { sigx: 'catalog:', '@sigx/serialize': 'catalog:' }, devDependencies: { '@sigx/vite': 'catalog:' } }, null, 4) + '\n',
+        );
+        writeFileSync(
+            join(root, 'packages', 'app', 'package.json'),
+            JSON.stringify({ name: 'app', private: true, dependencies: { sigx: 'catalog:' } }, null, 2) + '\n',
+        );
+
+        const dry = alignManifests(root, '^1.0.0', { dryRun: true });
+        assert.equal(dry.length, 1);
+        assert.match(dry[0], /@acme\/lib: sigx dependencies "catalog:" -> peerDependencies "\^1\.0\.0"/);
+        // A dry run wrote nothing.
+        assert.match(readFileSync(join(root, 'packages', 'lib', 'package.json'), 'utf8'), /"dependencies": \{\n\s+"sigx": "catalog:"/);
+
+        const wet = alignManifests(root, '^1.0.0');
+        assert.deepEqual(wet, dry);
+        const lib = readFileSync(join(root, 'packages', 'lib', 'package.json'), 'utf8');
+        assert.match(lib, /^    "peerDependencies": \{$/m, 'four-space indent preserved');
+        const parsed = JSON.parse(lib);
+        assert.deepEqual(parsed.dependencies, { '@sigx/serialize': 'catalog:' });
+        assert.deepEqual(parsed.peerDependencies, { sigx: '^1.0.0' });
+        assert.deepEqual(parsed.devDependencies, { '@sigx/vite': 'catalog:', sigx: 'catalog:' });
+        assert.deepEqual(Object.keys(parsed), ['name', 'version', 'dependencies', 'peerDependencies', 'devDependencies']);
+
+        // Private manifests are left exactly as they were.
+        assert.deepEqual(JSON.parse(readFileSync(join(root, 'packages', 'app', 'package.json'), 'utf8')).dependencies, { sigx: 'catalog:' });
+        assert.deepEqual(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).devDependencies, { '@sigx/vite': 'catalog:' });
+
+        // Idempotent.
+        assert.deepEqual(alignManifests(root, '^1.0.0', { dryRun: true }), []);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('alignManifests keeps a raised peer floor up to the catalog pin', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sync-core-floor-'));
+    try {
+        mkdirSync(join(root, 'packages', 'lib'), { recursive: true });
+        const file = join(root, 'packages', 'lib', 'package.json');
+        const src = JSON.stringify({
+            name: '@sigx/lib',
+            peerDependencies: { '@sigx/runtime-core': '^1.1.0', sigx: '^1.0.0' },
+            devDependencies: { '@sigx/runtime-core': 'catalog:', sigx: 'catalog:' },
+        }, null, 2) + '\n';
+        writeFileSync(file, src);
+        assert.deepEqual(alignManifests(root, '^1.0.0', { catalogPin: '^1.2.0' }), []);
+        assert.equal(readFileSync(file, 'utf8'), src);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+// #55 / signalxjs/richtext#40: every Windows checkout (core.autocrlf=true) is
+// CRLF. The indent match used to be `/^(\s+)"/m`, whose capture on a CRLF file
+// is `"\n    "` — every emitted line gained a blank one and nested keys lost
+// their indent (a 74-line manifest came out at 196 lines).
+test('alignManifests round-trips a CRLF manifest: indent, EOL and trailing newline kept', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sync-core-crlf-'));
+    try {
+        mkdirSync(join(root, 'packages', 'lib'), { recursive: true });
+        mkdirSync(join(root, 'packages', 'bare'), { recursive: true });
+        const crlf = (obj, indent) => JSON.stringify(obj, null, indent).replace(/\n/g, '\r\n');
+        const lib = { name: '@acme/lib', version: '1.0.0', exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } }, dependencies: { sigx: 'catalog:' } };
+        writeFileSync(join(root, 'packages', 'lib', 'package.json'), crlf(lib, 4) + '\r\n');
+        // No trailing newline: must stay that way.
+        writeFileSync(join(root, 'packages', 'bare', 'package.json'), crlf({ name: '@acme/bare', version: '1.0.0', dependencies: { sigx: 'catalog:' } }, 2));
+
+        assert.equal(alignManifests(root, '^1.0.0').length, 2);
+
+        const out = readFileSync(join(root, 'packages', 'lib', 'package.json'), 'utf8');
+        const parsed = JSON.parse(out);
+        assert.deepEqual(parsed.exports, lib.exports, 'nested block intact');
+        assert.deepEqual(parsed.peerDependencies, { sigx: '^1.0.0' });
+        assert.equal(out, crlf(parsed, 4) + '\r\n', 'byte-exact: 4-space indent, CRLF, one trailing CRLF');
+        assert.doesNotMatch(out, /(^|[^\r])\n/, 'no bare LF');
+        assert.doesNotMatch(out, /\r\n[ \t]*\r\n/, 'no blank lines');
+
+        const bare = readFileSync(join(root, 'packages', 'bare', 'package.json'), 'utf8');
+        assert.ok(bare.endsWith('}'), 'absent trailing newline stays absent');
+        assert.match(bare, /\r\n  "peerDependencies": {\r\n    "sigx": "\^1\.0\.0"/);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('alignCatalog handles a CRLF pnpm-workspace.yaml and keeps its line endings', () => {
+    const lf = [
+        '# Keep core single-minor (^0.12.0).',
+        'catalog:',
+        '  "@sigx/reactivity": ^0.12.0',
+        // A trailing comment: `(?:#.*)$` never matched with a `\r` still on the
+        // line, so this pin was silently skipped on a CRLF checkout.
+        '  sigx: ^0.12.0 # the umbrella',
+        '  "@sigx/router": ^2.4.0',
+        '',
+    ].join('\n');
+    const { text, pins, comments } = alignCatalog(lf.replace(/\n/g, '\r\n'), '^1.0.0');
+    assert.deepEqual(pins.map((p) => p.name), ['@sigx/reactivity', 'sigx']);
+    assert.equal(comments.length, 1);
+    assert.equal(text, alignCatalog(lf, '^1.0.0').text.replace(/\n/g, '\r\n'), 'same edit as LF, CRLF preserved');
+    assert.match(text, /  sigx: \^1\.0\.0 # the umbrella\r\n/);
+    assert.doesNotMatch(text, /(^|[^\r])\n/, 'no bare LF');
 });

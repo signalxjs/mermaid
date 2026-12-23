@@ -58,7 +58,7 @@
     },
     "peerDependencies": {
         "mermaid": ">=11.0.0",
-        "sigx": "catalog:"
+        "sigx": "^1.0.0"
     },
     "devDependencies": {
         "mermaid": "^13.0.0",
