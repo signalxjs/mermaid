@@ -79,7 +79,7 @@ mermaid/
 
 ```sh
 pnpm install
-pnpm build        # tsgo → packages/mermaid/dist
+pnpm build        # tsc → packages/mermaid/dist
 pnpm test         # vitest run — run `pnpm build` first, the e2e test needs dist
 pnpm typecheck
 pnpm lint

@@ -32,8 +32,8 @@
         "*.css"
     ],
     "scripts": {
-        "build": "tsgo",
-        "dev": "tsgo --watch"
+        "build": "tsc",
+        "dev": "tsc --watch"
     },
     "keywords": [
         "sigx",
@@ -61,9 +61,9 @@
         "sigx": "catalog:"
     },
     "devDependencies": {
-        "mermaid": "^11.16.0",
+        "mermaid": "^11.17.2",
         "sigx": "catalog:",
-        "typescript": "^6.0.3"
+        "typescript": "^7.0.2"
     },
     "publishConfig": {
         "access": "public"

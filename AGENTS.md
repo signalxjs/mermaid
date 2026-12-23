@@ -178,13 +178,13 @@ agents the issue-first flow below is required.)
 
 ```bash
 pnpm install
-pnpm build       # tsgo → packages/mermaid/dist
+pnpm build       # tsc → packages/mermaid/dist
 pnpm test        # vitest run
 pnpm test -- <path>                # single test file/dir (substring match)
 pnpm test -- -t "name of test"     # single test by name (vitest -t)
 pnpm test:watch
 pnpm test:coverage
-pnpm typecheck   # tsgo --noEmit
+pnpm typecheck   # tsc --noEmit
 pnpm lint        # oxlint over packages/mermaid/src
 pnpm lint:fix
 pnpm size        # size-limit bundle-size check (.size-limit.json)
