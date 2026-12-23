@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+Works with mermaid 11, 12 and 13. If you are on 11 or 12, there is nothing to
+do: your diagrams render as before. Before you move to mermaid 13, read
+[mermaid versions](README.md#mermaid-versions): click callbacks and HTML labels
+need a plugin there, some options are ignored, and diagrams are laid out
+differently.
+
 ### Added
 
 - **mermaid 13 support** (#43). 11 and 12 keep working. A new `plugins` option
